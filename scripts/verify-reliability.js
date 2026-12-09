@@ -52,6 +52,15 @@ try {
     publishEndDate: '2026-07-12'
   }, '2026-07-10');
   assert.equal(endOnlyNotice.addedDate, '2026-07-10');
+  assert.equal(endOnlyNotice.publishStartTime, '00:00');
+  assert.equal(endOnlyNotice.publishEndTime, '00:00');
+  const lastDay = { publishStartDate: '2026-12-31', publishEndDate: '2026-12-31', publishEndTime: '00:00' };
+  const stateAt = (notice, time) => getNoticePublishState(notice, new Date(time)).code;
+  assert.equal(stateAt(lastDay, '2026-12-30T23:59:59'), 'scheduled');
+  assert.equal(stateAt(lastDay, '2026-12-31T00:00:00'), 'active');
+  assert.equal(stateAt(lastDay, '2026-12-31T23:59:59'), 'active');
+  assert.equal(stateAt(lastDay, '2027-01-01T00:00:00'), 'ended');
+  assert.equal(stateAt({ ...lastDay, publishEndTime: '10:30' }, '2026-12-31T10:30:00'), 'ended');
   assert.equal(endOnlyNotice.publishStartDate, '2026-07-10');
   assert.equal(getNoticePublishState(endOnlyNotice, '2026-07-12').playable, true);
   assert.equal(getNoticePublishState(endOnlyNotice, '2026-07-13').code, 'ended');
@@ -99,6 +108,14 @@ try {
   assert.match(rendererSource, /function addNoticeFiles\(\)/);
   assert.match(rendererSource, /const existing = new Set\(state\.draftConfig\.player\.playlist\.map\(getNoticeIdentity\)\)/);
   assert.match(rendererSource, /toastMessage: '공지 설정이 저장되었습니다\.'/);
+  assert.doesNotMatch(rendererSource, /item\.type === 'video' \? 'disabled' : ''/);
+  assert.match(rendererSource, /videoAdvanceAllowedAt: 0/);
+  assert.match(rendererSource, /performance\.now\(\) < state\.videoAdvanceAllowedAt/);
+
+  const mediaMainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.match(mediaMainSource, /async function importNoticeMediaFileAsync\(sourcePath\)/);
+  assert.match(mediaMainSource, /await fs\.promises\.copyFile\(normalizedSource, targetPath, fs\.constants\.COPYFILE_EXCL\)/);
+  assert.match(mediaMainSource, /return importNoticeMediaFilesAsync\(result\.filePaths \|\| \[\]\)/);
 
   const rendererHtml = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   const rendererStyles = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
